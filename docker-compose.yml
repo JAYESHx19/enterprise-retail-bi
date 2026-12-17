@@ -1,0 +1,12 @@
+services:
+  retail-bi:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - WAREHOUSE_TARGET=duckdb
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+    volumes:
+      - ./warehouse:/app/warehouse
+      - ./data:/app/data

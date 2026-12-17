@@ -1,0 +1,21 @@
+-- Power BI Semantic Model DAX Measures (connected to mart.fct_retail_sales & mart.mart_inventory_health)
+
+Net Revenue = SUM(fct_retail_sales[net_amount])
+
+Total COGS = SUM(fct_retail_sales[cogs_amount])
+
+Gross Margin $ = SUM(fct_retail_sales[gross_margin_amount])
+
+Gross Margin % =
+DIVIDE([Gross Margin $], [Net Revenue], 0)
+
+Omnichannel Orders = DISTINCTCOUNT(fct_retail_sales[sale_id])
+
+Average Order Value =
+DIVIDE([Net Revenue], [Omnichannel Orders], 0)
+
+Critical Stockout SKUs =
+CALCULATE(
+    COUNTROWS(mart_inventory_health),
+    mart_inventory_health[stock_status] = "CRITICAL"
+)

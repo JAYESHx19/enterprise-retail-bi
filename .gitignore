@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Data & Warehouse local artifacts
+warehouse/*.duckdb
+warehouse/*.duckdb.wal
+data/raw/*.jsonl
+data/raw/*.csv
+data/exports/*
+
+# dbt artifacts
+dbt_retail/target/
+dbt_retail/dbt_packages/
+dbt_retail/logs/
+
+# Env
+.env
+.DS_Store

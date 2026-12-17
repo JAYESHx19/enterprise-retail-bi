@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: enterprise-retail-bi
+    runtime: docker
+    plan: free
+    envVars:
+      - key: WAREHOUSE_TARGET
+        value: motherduck
+      - key: MOTHERDUCK_DB
+        value: retail_dw
+      - key: STREAM_ENABLED
+        value: "false"
+      - key: STREAM_POLL_SECONDS
+        value: "300"
+      - key: MOTHERDUCK_TOKEN
+        sync: false

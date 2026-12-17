@@ -1,0 +1,15 @@
+version: 2
+
+sources:
+  - name: raw_retail
+    schema: raw
+    description: "Raw landing tables ingested by Stage 01 ELT pipelines."
+    tables:
+      - name: pos_transactions
+        description: "Near real-time store POS transactions."
+      - name: erp_inventory
+        description: "ERP product master, unit costs, and store inventory snapshots."
+      - name: ecommerce_orders
+        description: "Online storefront orders and marketing attribution."
+      - name: loyalty_crm
+        description: "Customer loyalty tiers, points, and return behavior."

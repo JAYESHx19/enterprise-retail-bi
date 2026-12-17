@@ -1,0 +1,38 @@
+# Multi-Cloud Data Warehouse Profiles (Snowflake, Google BigQuery, Databricks, DuckDB)
+retail_bi:
+  target: duckdb_local
+  outputs:
+    duckdb_local:
+      type: duckdb
+      path: "../warehouse/retail_dw.duckdb"
+      schema: mart
+      threads: 4
+
+    snowflake_prod:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD') }}"
+      role: TRANSFORMER_ROLE
+      database: RETAIL_BI_DW
+      warehouse: COMPUTE_WH_XL
+      schema: MART
+      threads: 8
+
+    bigquery_prod:
+      type: bigquery
+      method: service-account
+      project: "{{ env_var('GCP_PROJECT_ID') }}"
+      dataset: retail_bi_mart
+      location: US
+      keyfile: "{{ env_var('GOOGLE_APPLICATION_CREDENTIALS') }}"
+      threads: 8
+
+    databricks_prod:
+      type: databricks
+      catalog: retail_lakehouse
+      schema: mart
+      host: "{{ env_var('DATABRICKS_HOST') }}"
+      http_path: "{{ env_var('DATABRICKS_HTTP_PATH') }}"
+      token: "{{ env_var('DATABRICKS_TOKEN') }}"
+      threads: 8

@@ -1,0 +1,26 @@
+version: 2
+
+models:
+  - name: dim_products
+    description: "Conformed SKU master with target gross margin."
+    columns:
+      - name: sku
+        tests: [unique, not_null]
+  - name: dim_customers
+    description: "Customer 360 dimension combining CRM loyalty and omnichannel spend."
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]
+  - name: fct_retail_sales
+    description: "Unified omnichannel fact table (POS + eCommerce) enriched with ERP COGS."
+    columns:
+      - name: sale_id
+        tests: [unique, not_null]
+      - name: channel
+        tests:
+          - accepted_values:
+              values: ['POS', 'eCommerce']
+  - name: mart_executive_kpis
+    description: "Daily aggregated revenue, discount, and margin KPIs for BI & AI activation."
+  - name: mart_inventory_health
+    description: "Store-level stockout risk and inventory valuation mart."

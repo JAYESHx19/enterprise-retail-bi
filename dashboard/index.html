@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enterprise Retail BI Architecture — Real-Time Cloud Platform</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #F8FAFC; color: #0F172A; }
+    .stage-badge { background: #F97316; color: #FFFFFF; }
+    .card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center text-white font-bold text-lg">
+          <span class="text-orange-500">Q</span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h1 class="text-xl font-bold tracking-tight text-slate-900">
+              The Enterprise Retail <span class="text-orange-500">BI Architecture</span>
+            </h1>
+            <span id="streamBadge" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              LIVE API STREAM
+            </span>
+          </div>
+          <p class="text-xs text-slate-500" id="headerSubtitle">Real-time external API ingestion &middot; Cloud-ready data stack</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <select id="channelFilter" class="text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-700">
+          <option value="ALL">All Channels (POS + eCommerce)</option>
+          <option value="POS">POS (In-Store)</option>
+          <option value="eCommerce">eCommerce (Online)</option>
+        </select>
+        <select id="regionFilter" class="text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-700">
+          <option value="ALL">All Countries / Regions</option>
+        </select>
+        <button id="runPipelineBtn" onclick="triggerPipeline()" class="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-4 py-2 rounded-lg shadow-sm flex items-center gap-2 cursor-pointer">
+          <span>Stream Next Real Batch</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-6 py-6 space-y-6">
+    <!-- 5-Stage Architecture Strip -->
+    <section class="grid grid-cols-1 md:grid-cols-5 gap-4">
+      <!-- 01 -->
+      <div class="card p-4 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center gap-2 mb-2">
+            <span class="stage-badge text-xs font-bold px-2 py-0.5 rounded-full">01</span>
+            <h2 class="text-sm font-bold text-slate-900">Live Ingestion (ELT)</h2>
+          </div>
+          <ul class="text-xs text-slate-600 space-y-1.5 mt-2" id="apiTelemetryList">
+            <li class="flex justify-between"><span>POS Transactions</span><span class="font-semibold text-slate-800" id="cnt-pos">—</span></li>
+            <li class="flex justify-between"><span>ERP Inventory</span><span class="font-semibold text-slate-800" id="cnt-erp">—</span></li>
+            <li class="flex justify-between"><span>eCommerce Orders</span><span class="font-semibold text-slate-800" id="cnt-ecom">—</span></li>
+            <li class="flex justify-between"><span>CRM &amp; FX Rates</span><span class="font-semibold text-slate-800" id="cnt-crm">—</span></li>
+          </ul>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-3 pt-2 border-t border-slate-100" id="elt-meta">Live HTTPS APIs</p>
+      </div>
+
+      <!-- 02 -->
+      <div class="card p-4 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center gap-2 mb-2">
+            <span class="stage-badge text-xs font-bold px-2 py-0.5 rounded-full">02</span>
+            <h2 class="text-sm font-bold text-slate-900">Cloud Data Warehouse</h2>
+          </div>
+          <div class="text-xs text-slate-600 space-y-1.5 mt-2" id="cloudTargetsList"></div>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-3 pt-2 border-t border-slate-100" id="wh-meta">4 schemas materialized</p>
+      </div>
+
+      <!-- 03 -->
+      <div class="card p-4 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center gap-2 mb-2">
+            <span class="stage-badge text-xs font-bold px-2 py-0.5 rounded-full">03</span>
+            <h2 class="text-sm font-bold text-slate-900">Transformation (dbt)</h2>
+          </div>
+          <div class="mt-2">
+            <div class="flex items-baseline gap-2">
+              <span class="text-2xl font-bold text-slate-900" id="dbt-pass-rate">—</span>
+              <span class="text-xs text-emerald-600 font-semibold">Tests Passing</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Staging &rarr; Intermediate &rarr; Marts normalized with live COGS &amp; margin rules.</p>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-3 pt-2 border-t border-slate-100">10 SQL models + 7 quality assertions</p>
+      </div>
+
+      <!-- 04 -->
+      <div class="card p-4 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center gap-2 mb-2">
+            <span class="stage-badge text-xs font-bold px-2 py-0.5 rounded-full">04</span>
+            <h2 class="text-sm font-bold text-slate-900">Activation &amp; BI</h2>
+          </div>
+          <ul class="text-xs text-slate-600 space-y-1.5 mt-2">
+            <li class="flex justify-between"><span>Power BI</span><span class="text-[10px] bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded">DAX Model</span></li>
+            <li class="flex justify-between"><span>Looker</span><span class="text-[10px] bg-sky-50 text-sky-700 px-1.5 py-0.5 rounded">LookML</span></li>
+            <li class="flex justify-between"><span>SSE Live Stream</span><span class="text-[10px] bg-emerald-50 text-emerald-700 font-semibold px-1.5 py-0.5 rounded">Active</span></li>
+            <li class="flex justify-between"><span>AI-Ready API</span><a href="/api/ai-ready/features" target="_blank" class="text-[10px] text-orange-600 underline">JSON Feed</a></li>
+          </ul>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-3 pt-2 border-t border-slate-100" id="fx-meta">Live FX: USD base</p>
+      </div>
+
+      <!-- 05 -->
+      <div class="card p-4 flex flex-col justify-between border-orange-200 bg-gradient-to-br from-white to-orange-50/40">
+        <div>
+          <div class="flex items-center gap-2 mb-2">
+            <span class="stage-badge text-xs font-bold px-2 py-0.5 rounded-full">05</span>
+            <h2 class="text-sm font-bold text-slate-900">Business Outcomes</h2>
+          </div>
+          <ul class="text-xs text-slate-700 space-y-2 mt-3 font-medium">
+            <li class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-orange-500"></span>Real-time Visibility</li>
+            <li class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-orange-500"></span>Faster Decisions</li>
+            <li class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-orange-500"></span>Higher Margins</li>
+          </ul>
+        </div>
+        <p class="text-[11px] text-orange-600 font-medium mt-3 pt-2 border-t border-orange-100">Executive intelligence live</p>
+      </div>
+    </section>
+
+    <!-- Live External API Telemetry Strip -->
+    <section class="card p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Real-Time External Data Feeds (Live HTTP Telemetry)</h3>
+        <span class="text-[11px] text-slate-400" id="lastSyncTime">Syncing...</span>
+      </div>
+      <div id="apiFeedPills" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+    </section>
+
+    <!-- Stage 05 Outcomes KPI Row -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="card p-5">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Net Omnichannel Revenue</p>
+        <p class="text-3xl font-bold text-slate-900 mt-1" id="kpi-revenue">$0</p>
+        <p class="text-xs text-slate-500 mt-1" id="kpi-orders">0 orders</p>
+      </div>
+      <div class="card p-5">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Gross Margin $</p>
+        <p class="text-3xl font-bold text-emerald-600 mt-1" id="kpi-margin">$0</p>
+        <p class="text-xs text-slate-500 mt-1">After ERP COGS &amp; discounts</p>
+      </div>
+      <div class="card p-5">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Gross Margin %</p>
+        <p class="text-3xl font-bold text-orange-500 mt-1" id="kpi-margin-pct">0%</p>
+        <p class="text-xs text-slate-500 mt-1" id="kpi-discounts">$0 total discounts</p>
+      </div>
+      <div class="card p-5">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Average Order Value</p>
+        <p class="text-3xl font-bold text-slate-900 mt-1" id="kpi-aov">$0</p>
+        <p class="text-xs text-slate-500 mt-1" id="kpi-units">0 units sold</p>
+      </div>
+    </section>
+
+    <!-- Charts Row -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="card p-5 lg:col-span-2">
+        <div class="mb-4">
+          <h3 class="text-sm font-bold text-slate-900">Real-Time Visibility: POS vs eCommerce Revenue Trend</h3>
+          <p class="text-xs text-slate-500">Live omnichannel sales &amp; gross margin from mart.fct_retail_sales</p>
+        </div>
+        <div class="h-72">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card p-5">
+        <div class="mb-4">
+          <h3 class="text-sm font-bold text-slate-900">Higher Margins: Category Profitability</h3>
+          <p class="text-xs text-slate-500">Net revenue vs Gross Margin % by live product category</p>
+        </div>
+        <div class="h-72">
+          <canvas id="categoryChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Faster Decisions: Inventory Stockout Alerts & Top SKUs -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="card p-5">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Faster Decisions: Inventory Reorder &amp; Stockout Alerts</h3>
+            <p class="text-xs text-slate-500">Live ERP stock vs reorder point from mart.mart_inventory_health</p>
+          </div>
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-red-50 text-red-600" id="alert-count">0 alerts</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="text-slate-400 border-b border-slate-100">
+              <tr>
+                <th class="py-2">SKU / Product</th>
+                <th class="py-2">Store</th>
+                <th class="py-2">On Hand</th>
+                <th class="py-2">Reorder Pt</th>
+                <th class="py-2">Status</th>
+              </tr>
+            </thead>
+            <tbody id="alertsTable" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card p-5">
+        <div class="mb-3">
+          <h3 class="text-sm font-bold text-slate-900">Top Performing SKUs &amp; dbt Data Quality</h3>
+          <p class="text-xs text-slate-500">Highest revenue live SKUs with verified margin integrity</p>
+        </div>
+        <div class="overflow-x-auto mb-4">
+          <table class="w-full text-left text-xs">
+            <thead class="text-slate-400 border-b border-slate-100">
+              <tr>
+                <th class="py-2">Product</th>
+                <th class="py-2">Category</th>
+                <th class="py-2">Units</th>
+                <th class="py-2">Revenue</th>
+                <th class="py-2">Margin %</th>
+              </tr>
+            </thead>
+            <tbody id="topProductsTable" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+        <div class="pt-3 border-t border-slate-100">
+          <p class="text-xs font-semibold text-slate-700 mb-2">dbt Quality Assertions</p>
+          <div id="dbtTestsBadges" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let trendChartInstance = null;
+    let categoryChartInstance = null;
+
+    const fmtUSD = (v) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(v || 0);
+
+    async function loadArchitectureStatus() {
+      const res = await fetch('/api/architecture/status');
+      const data = await res.json();
+
+      const rawTables = data.stage_02_warehouse?.schemas?.raw || [];
+      const rowMap = Object.fromEntries(rawTables.map(t => [t.table, t.row_count]));
+      document.getElementById('cnt-pos').textContent = (rowMap.pos_transactions ?? 0) + ' rows';
+      document.getElementById('cnt-erp').textContent = (rowMap.erp_inventory ?? 0) + ' rows';
+      document.getElementById('cnt-ecom').textContent = (rowMap.ecommerce_orders ?? 0) + ' rows';
+      document.getElementById('cnt-crm').textContent = ((rowMap.loyalty_crm ?? 0) + (rowMap.fx_rates ?? 0)) + ' rows';
+
+      const batch = data.stage_01_ingestion?.latest_batch;
+      if (batch) {
+        document.getElementById('elt-meta').textContent = `${batch.mode} · ${batch.duration_ms}ms`;
+        document.getElementById('lastSyncTime').textContent = `Last batch: ${batch.batch_id} (${new Date(batch.ingested_at).toLocaleTimeString()})`;
+      }
+
+      // Live API Telemetry Pills
+      const apis = data.stage_01_ingestion?.api_telemetry || [];
+      document.getElementById('apiFeedPills').innerHTML = apis.map(a => `
+        <div class="border border-slate-200 rounded-lg p-2.5 bg-slate-50/60">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-800">${a.source}</span>
+            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">${a.latency_ms} ms</span>
+          </div>
+          <p class="text-[10px] text-slate-500 truncate mt-1" title="${a.url}">${a.url}</p>
+          <p class="text-[11px] font-semibold text-orange-600 mt-1">${a.records} live records</p>
+        </div>
+      `).join('');
+
+      // Cloud Warehouse Targets
+      const whMeta = data.stage_02_warehouse?.metadata || {};
+      const activeTarget = whMeta.active_target || 'duckdb';
+      const targets = whMeta.targets || {};
+      document.getElementById('cloudTargetsList').innerHTML = Object.entries(targets).map(([name, info]) => {
+        const isActive = name === activeTarget;
+        const badge = isActive
+          ? '<span class="text-[10px] bg-emerald-100 text-emerald-700 font-semibold px-1.5 py-0.5 rounded">Active</span>'
+          : (info.configured
+              ? '<span class="text-[10px] bg-sky-100 text-sky-700 px-1.5 py-0.5 rounded">Ready</span>'
+              : '<span class="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded">Env Profile</span>');
+        return `<div class="flex items-center justify-between"><span class="capitalize">${name}</span>${badge}</div>`;
+      }).join('');
+      document.getElementById('wh-meta').textContent = `${data.stage_02_warehouse?.total_rows || 0} total warehouse rows`;
+
+      // FX Rates
+      const fx = data.stage_04_activation?.fx_rates || [];
+      const eur = fx.find(r => r.currency === 'EUR')?.rate;
+      const gbp = fx.find(r => r.currency === 'GBP')?.rate;
+      if (eur && gbp) {
+        document.getElementById('fx-meta').textContent = `Live FX: 1 USD = €${eur.toFixed(2)} · £${gbp.toFixed(2)}`;
+      }
+
+      const dbt = data.stage_03_transformation;
+      document.getElementById('dbt-pass-rate').textContent = `${dbt.tests_passed}/${dbt.tests_total}`;
+      document.getElementById('dbtTestsBadges').innerHTML = dbt.tests.map(t => {
+        const cls = t.status === 'PASS' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200';
+        return `<span class="text-[10px] border px-2 py-0.5 rounded-full font-medium ${cls}">${t.test_name}: ${t.status}</span>`;
+      }).join('');
+    }
+
+    async function loadExecutiveOutcomes() {
+      const channel = document.getElementById('channelFilter').value;
+      const region = document.getElementById('regionFilter').value;
+      const params = new URLSearchParams();
+      if (channel !== 'ALL') params.set('channel', channel);
+      if (region !== 'ALL') params.set('region', region);
+
+      const res = await fetch('/api/outcomes/executive?' + params.toString());
+      const data = await res.json();
+      const k = data.kpis;
+
+      // Dynamically populate country/region filter from real dataset on ALL load
+      if (region === 'ALL' && data.by_region) {
+        const regSelect = document.getElementById('regionFilter');
+        const currentVal = regSelect.value;
+        regSelect.innerHTML = '<option value="ALL">All Countries / Regions</option>' +
+          data.by_region.map(r => `<option value="${r.region}">${r.region} (${r.orders})</option>`).join('');
+        regSelect.value = currentVal;
+      }
+
+      document.getElementById('kpi-revenue').textContent = fmtUSD(k.net_revenue);
+      document.getElementById('kpi-orders').textContent = `${k.total_orders} omnichannel orders`;
+      document.getElementById('kpi-margin').textContent = fmtUSD(k.gross_margin);
+      document.getElementById('kpi-margin-pct').textContent = `${k.gross_margin_pct}%`;
+      document.getElementById('kpi-discounts').textContent = `${fmtUSD(k.total_discounts)} discounts given`;
+      document.getElementById('kpi-aov').textContent = fmtUSD(k.aov);
+      document.getElementById('kpi-units').textContent = `${k.total_units} units sold`;
+
+      const trendCtx = document.getElementById('trendChart').getContext('2d');
+      if (trendChartInstance) trendChartInstance.destroy();
+      trendChartInstance = new Chart(trendCtx, {
+        type: 'bar',
+        data: {
+          labels: data.daily_trend.map(d => d.date.slice(5)),
+          datasets: [
+            { label: 'POS Revenue', data: data.daily_trend.map(d => d.pos_revenue), backgroundColor: '#0F172A', borderRadius: 4 },
+            { label: 'eCommerce Revenue', data: data.daily_trend.map(d => d.ecom_revenue), backgroundColor: '#F97316', borderRadius: 4 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true } } }
+      });
+
+      const catCtx = document.getElementById('categoryChart').getContext('2d');
+      if (categoryChartInstance) categoryChartInstance.destroy();
+      categoryChartInstance = new Chart(catCtx, {
+        type: 'doughnut',
+        data: {
+          labels: data.by_category.map(c => `${c.category} (${c.margin_pct}%)`),
+          datasets: [{
+            data: data.by_category.map(c => c.net_revenue),
+            backgroundColor: ['#F97316', '#0F172A', '#3B82F6', '#10B981', '#8B5CF6', '#EC4899', '#14B8A6', '#F59E0B']
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      document.getElementById('alert-count').textContent = `${data.stock_alerts.length} alerts`;
+      document.getElementById('alertsTable').innerHTML = data.stock_alerts.map(a => {
+        const badge = a.stock_status === 'CRITICAL' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700';
+        return `
+          <tr>
+            <td class="py-2 font-medium text-slate-800">${a.product_name}<div class="text-[10px] text-slate-400">${a.sku}</div></td>
+            <td class="py-2 text-slate-600">${a.store_id}</td>
+            <td class="py-2 font-semibold">${a.stock_on_hand}</td>
+            <td class="py-2 text-slate-500">${a.reorder_point}</td>
+            <td class="py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badge}">${a.stock_status}</span></td>
+          </tr>`;
+      }).join('');
+
+      document.getElementById('topProductsTable').innerHTML = data.top_products.map(p => `
+        <tr>
+          <td class="py-2 font-medium text-slate-800">${p.product_name}</td>
+          <td class="py-2 text-slate-500">${p.category}</td>
+          <td class="py-2">${p.units_sold}</td>
+          <td class="py-2 font-semibold">${fmtUSD(p.net_revenue)}</td>
+          <td class="py-2 text-emerald-600 font-semibold">${p.margin_pct}%</td>
+        </tr>`).join('');
+    }
+
+    async function triggerPipeline() {
+      const btn = document.getElementById('runPipelineBtn');
+      btn.disabled = true;
+      btn.textContent = 'Fetching Live APIs...';
+      try {
+        await fetch('/api/pipeline/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'live' })
+        });
+        await refreshAll();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Stream Next Real Batch';
+      }
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadArchitectureStatus(), loadExecutiveOutcomes()]);
+    }
+
+    function connectSSE() {
+      const evtSource = new EventSource('/api/stream/events');
+      evtSource.addEventListener('pipeline_update', () => {
+        refreshAll();
+      });
+    }
+
+    document.getElementById('channelFilter').addEventListener('change', loadExecutiveOutcomes);
+    document.getElementById('regionFilter').addEventListener('change', loadExecutiveOutcomes);
+    refreshAll();
+    connectSSE();
+  </script>
+</body>
+</html>
